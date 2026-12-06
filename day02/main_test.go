@@ -1,26 +1,30 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
-func TestPart1(t *testing.T) {
+func TestParser(t *testing.T) {
 	tests := []struct {
 		name         string
-		inputProgram TrackProgram
-		expected     int
+		inputProgram string
+		expected     []Color
 	}{
 		{
 			name:         "first",
-			inputProgram: TrackProgram{Red, Orange, Yellow, Green, Blue, Violet},
-			expected:     11,
+			inputProgram: "roygbv",
+			expected:     []Color{Red, Orange, Yellow, Green, Blue, Violet},
 		},
 		{
 			name:         "second",
-			inputProgram: TrackProgram{Violet, Blue, Green, Yellow, Orange, Red},
-			expected:     30,
+			inputProgram: "vbgyor",
+			expected:     []Color{Violet, Blue, Green, Yellow, Orange, Red},
 		},
 		{
-			name: "third",
-			inputProgram: TrackProgram{
+			name:         "third",
+			inputProgram: "vvvvvv",
+			expected: []Color{
 				Violet,
 				Violet,
 				Violet,
@@ -28,17 +32,61 @@ func TestPart1(t *testing.T) {
 				Violet,
 				Violet,
 			},
-			expected: 35,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := part1(tc.inputProgram)
+			got, err := parseProgram(tc.inputProgram)
+			if err != nil {
+				t.Errorf("parseProgram(%v) = _, %v; %v, nil", tc.inputProgram, err, tc.expected)
+			}
+			if got != nil && tc.expected != nil {
+				errMsg := fmt.Sprintf("part1(%v) = %v; want %v\n", tc.inputProgram, got, tc.expected)
+				if len(got) != len(tc.expected) {
+					t.Error(errMsg)
+				}
+				for i := range len(got) {
+					if got[i] != tc.expected[i] {
+						t.Error(errMsg)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestPart1(t *testing.T) {
+	tests := []struct {
+		name         string
+		inputProgram string
+		expected     int
+	}{
+		{
+			name:         "first",
+			inputProgram: "roygbv",
+			expected:     11,
+		},
+		{
+			name:         "second",
+			inputProgram: "vbgyor",
+			expected:     30,
+		},
+		{
+			name:         "third",
+			inputProgram: "vvvvvv",
+			expected:     35,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			partial, err := parseProgram(tc.inputProgram)
+			if err != nil {
+				t.Errorf("unable to parse program: %v", tc.inputProgram)
+			}
+			got := part1(partial)
 			if got != tc.expected {
 				t.Errorf("part1(%v) = %d; want %d", tc.inputProgram, got, tc.expected)
 			}
 		})
 	}
-	t.Errorf("sample failure")
-
 }
