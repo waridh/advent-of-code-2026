@@ -6,7 +6,7 @@ package main
 import (
 	"bufio"
 	"cmp"
-	"flag"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -22,6 +22,49 @@ func fileExists(path string) (bool, error) {
 	}
 	return !info.IsDir(), nil
 
+}
+
+var ErrNotEnoughVariants = errors.New("not enough distinct values")
+
+func aocDay1(inputs []int, ascending bool) (int, error) {
+	counter := make(map[int]int)
+	for _, ele := range inputs {
+		counter[ele]++
+	}
+	if len(counter) < topAmount {
+		log.Fatalf("there is not %d distinct value in the input", topAmount)
+		return -1, ErrNotEnoughVariants
+	}
+	counterAList := [][2]int{}
+	for key, value := range counter {
+		counterAList = append(counterAList, [2]int{key, value})
+	}
+	// Invariant: There is enough elements for the output
+	slices.SortFunc(counterAList, func(a, b [2]int) int {
+		if c := cmp.Compare(a[1], b[1]); c != 0 {
+			return c
+		}
+		return cmp.Compare(a[0], b[0])
+	})
+	if !ascending {
+		slices.Reverse(counterAList)
+	}
+	topValues := [topAmount]int{}
+	for i := range topAmount {
+		topValues[i] = counterAList[i][0]
+	}
+	acc := 1
+	for _, v := range topValues {
+		acc *= v
+	}
+	return acc, nil
+}
+
+func part1(inputs []int) (int, error) {
+	return aocDay1(inputs, false)
+}
+func part2(inputs []int) (int, error) {
+	return aocDay1(inputs, true)
 }
 
 // Function that loads the input file from the path. Returns a slice
@@ -56,19 +99,33 @@ func loadInput(path string) ([]int, error) {
 
 const topAmount = 3
 
+type Part int
+
+const (
+	Part1 Part = iota
+	Part2
+)
+
 func main() {
-	flag.Parse()
-	if flag.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "Error: missing path to input")
-		flag.Usage()
+	if len(os.Args) < 3 {
+		fmt.Fprintf(os.Stderr, "expected part1 or part2 sub-command\n")
+		os.Exit(1)
+	}
+	var part Part
+	switch os.Args[1] {
+	case "part1":
+		part = Part1
+	case "part2":
+		part = Part2
+	default:
+		fmt.Fprintf(os.Stderr, "unknown subcommand %q\n", os.Args[1])
 		os.Exit(1)
 	}
 
 	// input validation
-	source := flag.Arg(0)
+	source := os.Args[2]
 	if exists, err := fileExists(source); err != nil || !exists {
 		fmt.Fprintf(os.Stderr, "Error: %s is not a file", source)
-		flag.Usage()
 		os.Exit(1)
 	}
 
@@ -78,34 +135,20 @@ func main() {
 		log.Fatalf("unable to load inputs, Error: %v", err)
 		os.Exit(1)
 	}
-
-	counter := make(map[int]int)
-	for _, ele := range inputs {
-		counter[ele]++
-	}
-	if len(counter) < topAmount {
-		log.Fatalf("there is not %d distinct value in the input", topAmount)
+	var acc int
+	switch part {
+	case Part1:
+		acc, err = part1(inputs)
+	case Part2:
+		acc, err = part2(inputs)
+	default:
+		fmt.Fprintf(os.Stderr, "hit never branch\n")
 		os.Exit(1)
 	}
-	counterAList := [][2]int{}
-	for key, value := range counter {
-		counterAList = append(counterAList, [2]int{key, value})
-	}
-	// Invariant: There is enough elements for the output
-	slices.SortFunc(counterAList, func(a, b [2]int) int {
-		if c := cmp.Compare(a[1], b[1]); c != 0 {
-			return c
-		}
-		return cmp.Compare(a[0], b[0])
-	})
-	slices.Reverse(counterAList)
-	topValues := [topAmount]int{}
-	for i := range topAmount {
-		topValues[i] = counterAList[i][0]
-	}
-	acc := 1
-	for _, v := range topValues {
-		acc *= v
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
 	}
 	fmt.Printf("%v\n", acc)
 }
