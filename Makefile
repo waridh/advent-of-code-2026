@@ -1,3 +1,8 @@
+# Intended use here is that you can choose the day by
+# assigning d=<day-num>
+#
+# Usage:
+#     make gen d=1 
 d ?= 1
 day := $(shell printf "day%02d" $(d))
 
@@ -5,9 +10,6 @@ day := $(shell printf "day%02d" $(d))
 
 gen:
 	go run ./cmd/gen $(d)
-
-run:
-	go run ./$(day)
 
 test:
 	go test -v ./$(day)
