@@ -7,8 +7,11 @@
 package main
 
 import (
+	"advent-of-code-2026/internal/aoc"
 	"fmt"
+	"os"
 	"slices"
+	"strings"
 )
 
 type Color int
@@ -73,12 +76,20 @@ func day2RotateSlice(s []Color, pivot int) []Color {
 //   - `c` is inside pattern
 func (pattern TrackPattern) computeDistance(start int, c Color) (int, int) {
 	rearranged := day2RotateSlice(pattern, start)
-	fmt.Printf("%v", rearranged)
 	distance, found := memColor(rearranged, c)
 	if !found {
 		return -1, -1
 	}
 	return distance + 1, (distance + 1 + start) % len(pattern)
+}
+
+func loadInput(path string) ([]Color, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	program := strings.TrimSpace(string(data))
+	return parseProgram(program)
 }
 
 // this function is for part 1 of advent of code day 2.
@@ -98,6 +109,57 @@ func part1(program TrackProgram) int {
 	return acc
 }
 
+func part2(program TrackProgram) int {
+	// this is a different algorithm. The idea here is that
+	// our input program could be rearranged. So this means
+	// that out input should be rearranged into a counting
+	// map of the times that you see some values.
+
+	counter := make(map[Color]int)
+	for _, v := range program {
+		counter[v]++
+	}
+
+	// I would like to make an abstraction for the pattern so
+	// that we could query the current progress through the
+	// pattern and where it would be if it moves a certain
+	// distance.
+
+	acc := 0
+	patternPos := 0
+	for _, v := range program {
+		dist, newPos := part1TrackPattern.computeDistance(patternPos, v)
+		acc += dist
+		patternPos = newPos
+	}
+	return acc
+}
+
 func main() {
+	if len(os.Args) < 3 {
+		fmt.Fprintf(os.Stderr, "expected part1 or part2 subcommand with path to input file\n")
+		os.Exit(1)
+	}
+	switch os.Args[1] {
+	case "part1":
+	default:
+		fmt.Fprintf(os.Stderr, "unknown subcommand %q\n", os.Args[1])
+		os.Exit(1)
+	}
+
+	// input validation
+	source := os.Args[2]
+	if exists, err := aoc.FileExists(source); err != nil || !exists {
+		fmt.Fprintf(os.Stderr, "Error: %s is not a file", source)
+		os.Exit(1)
+	}
+
+	// real input loading
+	inputs, err := loadInput(source)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unable to load inputs, Error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("%v", part1(inputs))
 
 }

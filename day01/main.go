@@ -4,6 +4,7 @@
 package main
 
 import (
+	"advent-of-code-2026/internal/aoc"
 	"bufio"
 	"cmp"
 	"errors"
@@ -14,15 +15,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-func fileExists(path string) (bool, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false, err
-	}
-	return !info.IsDir(), nil
-
-}
 
 var ErrNotEnoughVariants = errors.New("not enough distinct values")
 
@@ -124,7 +116,7 @@ func main() {
 
 	// input validation
 	source := os.Args[2]
-	if exists, err := fileExists(source); err != nil || !exists {
+	if exists, err := aoc.FileExists(source); err != nil || !exists {
 		fmt.Fprintf(os.Stderr, "Error: %s is not a file", source)
 		os.Exit(1)
 	}
