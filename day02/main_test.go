@@ -90,3 +90,73 @@ func TestPart1(t *testing.T) {
 		})
 	}
 }
+func TestOptimizer(t *testing.T) {
+	tests := []struct {
+		name         string
+		inputProgram string
+		expected     []Color
+	}{
+		{
+			name:         "first",
+			inputProgram: "vrvbvg",
+			expected: []Color{
+				Red,
+				Violet,
+				Violet,
+				Violet,
+				Blue,
+				Green,
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			partial, err := parseProgram(tc.inputProgram)
+			if err != nil {
+				t.Errorf("unable to parse program: %v", tc.inputProgram)
+			}
+			got := optimizeProgram(partial)
+			for i := range got {
+				if got[i] != tc.expected[i] {
+					t.Errorf("optimizeProgram(%v) = %d; want %d", tc.inputProgram, got, tc.expected)
+				}
+
+			}
+		})
+	}
+}
+func TestPart2(t *testing.T) {
+	tests := []struct {
+		name         string
+		inputProgram string
+		expected     int
+	}{
+		{
+			name:         "first",
+			inputProgram: "vrvbvg",
+			expected:     33,
+		},
+		{
+			name:         "second",
+			inputProgram: "groovyyoyo",
+			expected:     55,
+		},
+		{
+			name:         "third",
+			inputProgram: "roygbvroygbvroygbv",
+			expected:     103,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			partial, err := parseProgram(tc.inputProgram)
+			if err != nil {
+				t.Errorf("unable to parse program: %v", tc.inputProgram)
+			}
+			got := part2(partial)
+			if got != tc.expected {
+				t.Errorf("part2(%v) = %d; want %d", tc.inputProgram, got, tc.expected)
+			}
+		})
+	}
+}

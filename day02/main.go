@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-type Color int
+type Color uint8
 
 // faux enum type
 const (
@@ -63,34 +63,49 @@ func part1(program TrackProgram) int {
 	return cursor.Distance()
 }
 
+func optimizeProgram(tp TrackProgram) TrackProgram {
+	counter := make(map[Color]int)
+	for _, v := range tp {
+		counter[v]++
+	}
+	rank := NewTrackCursor(part1TrackPattern).Front()
+	slices.Reverse(rank)
+	newProgram := TrackProgram{}
+	for _, v := range rank {
+		count := counter[v]
+		for range count {
+			newProgram = append(newProgram, v)
+		}
+	}
+	return newProgram
+}
+
 func part2(program TrackProgram) int {
 	// this is a different algorithm. The idea here is that
 	// our input program could be rearranged. So this means
 	// that out input should be rearranged into a counting
 	// map of the times that you see some values.
-
-	counter := make(map[Color]int)
-	for _, v := range program {
-		counter[v]++
-	}
-
-	// I would like to make an abstraction for the pattern so
-	// that we could query the current progress through the
-	// pattern and where it would be if it moves a certain
-	// distance.
-
-	acc := 0
-
-	return acc
+	return part1(optimizeProgram(program))
 }
+
+type Part int
+
+const (
+	Part1 Part = iota
+	Part2
+)
 
 func main() {
 	if len(os.Args) < 3 {
 		fmt.Fprintf(os.Stderr, "expected part1 or part2 subcommand with path to input file\n")
 		os.Exit(1)
 	}
+	var part Part
 	switch os.Args[1] {
 	case "part1":
+		part = Part1
+	case "part2":
+		part = Part2
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand %q\n", os.Args[1])
 		os.Exit(1)
@@ -109,6 +124,16 @@ func main() {
 		fmt.Fprintf(os.Stderr, "unable to load inputs, Error: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("%v", part1(inputs))
+	var ret int
+	switch part {
+	case Part1:
+		ret = part1(inputs)
+	case Part2:
+		ret = part2(inputs)
+	default:
+		fmt.Fprintf(os.Stderr, "unable to load inputs, Error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("%v", ret)
 
 }
