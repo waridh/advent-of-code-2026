@@ -38,36 +38,6 @@ var part1TrackPattern TrackPattern = []Color{
 	Violet,
 }
 
-// returns (index, found) where found denotes if `c` was found in
-// `colors`, and `index` is the index where a matching `Color` to
-// `c` was found in `colors`.
-func memColor(colors []Color, c Color) (int, bool) {
-	acc := -1
-	for i, v := range colors {
-		if v == c {
-			acc = i
-			break
-		}
-	}
-
-	var found bool
-	if acc >= 0 && acc < len(colors) {
-		found = true
-	} else {
-		found = false
-	}
-	return acc, found
-}
-
-// function that rotates the slice where the pivot
-func day2RotateSlice(s []Color, pivot int) []Color {
-	if len(s) == 0 {
-		return s
-	}
-	p := pivot % len(s)
-	return slices.Concat(s[p+1:], s[:p+1])
-}
-
 // Returns:
 //
 //	(distance, pattern_index) where
@@ -75,12 +45,16 @@ func day2RotateSlice(s []Color, pivot int) []Color {
 // Preconditions:
 //   - `c` is inside pattern
 func (pattern TrackPattern) computeDistance(start int, c Color) (int, int) {
-	rearranged := day2RotateSlice(pattern, start)
-	distance, found := memColor(rearranged, c)
+	cursor := TrackCursor{
+		pattern: slices.Clone(pattern),
+		index:   start,
+	}
+	distance, found := cursor.NextSeen(c)
 	if !found {
 		return -1, -1
 	}
-	return distance + 1, (distance + 1 + start) % len(pattern)
+	cursor.Move(distance)
+	return distance, cursor.PatternPosition()
 }
 
 func loadInput(path string) ([]Color, error) {
@@ -98,15 +72,14 @@ func part1(program TrackProgram) int {
 	// 1. need to pin down the starting location
 	// 2. the result is an accumulation; the max distance
 	// is between cycles for part 1
-
-	acc := 0
-	patternPos := 0
-	for _, v := range program {
-		dist, newPos := part1TrackPattern.computeDistance(patternPos, v)
-		acc += dist
-		patternPos = newPos
+	cursor := TrackCursor{
+		pattern: slices.Clone(part1TrackPattern),
+		index:   0,
 	}
-	return acc
+	for _, v := range program {
+		cursor.MoveNext(v)
+	}
+	return cursor.Distance()
 }
 
 func part2(program TrackProgram) int {
