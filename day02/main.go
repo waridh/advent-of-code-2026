@@ -38,25 +38,6 @@ var part1TrackPattern TrackPattern = []Color{
 	Violet,
 }
 
-// Returns:
-//
-//	(distance, pattern_index) where
-//
-// Preconditions:
-//   - `c` is inside pattern
-func (pattern TrackPattern) computeDistance(start int, c Color) (int, int) {
-	cursor := TrackCursor{
-		pattern: slices.Clone(pattern),
-		index:   start,
-	}
-	distance, found := cursor.NextSeen(c)
-	if !found {
-		return -1, -1
-	}
-	cursor.Move(distance)
-	return distance, cursor.PatternPosition()
-}
-
 func loadInput(path string) ([]Color, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -99,12 +80,7 @@ func part2(program TrackProgram) int {
 	// distance.
 
 	acc := 0
-	patternPos := 0
-	for _, v := range program {
-		dist, newPos := part1TrackPattern.computeDistance(patternPos, v)
-		acc += dist
-		patternPos = newPos
-	}
+
 	return acc
 }
 
