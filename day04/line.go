@@ -18,6 +18,6 @@ func NewLine(raw string) (Line, error) {
 	return Line(trimmed), nil
 }
 
-func (l Line) Len() uint {
-	return uint(len(l))
+func (l Line) Len() int {
+	return len(l)
 }
