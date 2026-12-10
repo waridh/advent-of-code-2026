@@ -80,17 +80,23 @@ func main() {
 	mainPath := filepath.Join(relDir, "main.go")
 	testPath := filepath.Join(relDir, "main_test.go")
 	if err := writeIfMissing(mainPath, `package main
-func main() {
-    
-}`); err != nil {
+func part1() {}
+func main() {}`); err != nil {
 		_ = fmt.Errorf("%v\n", err)
 		os.Exit(1)
 	}
 	if err := writeIfMissing(testPath, `package main
 import "testing"
-func TestSample(t *testing.T) {
-t.Errorf("sample failure")
-    
+func TestPart1(t *testing.T) {
+    tests := []struct {
+		name     string
+		input    string
+		expected int
+	}{}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+		})
+	}    
 }`); err != nil {
 		_ = fmt.Errorf("%v\n", err)
 		os.Exit(1)
