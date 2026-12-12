@@ -4,10 +4,12 @@ type Command interface {
 	isCommand()
 }
 
+// [oct]
 type Oct struct{}
 
 func (Oct) isCommand() {}
 
+// [bksp]
 type Bksp struct{}
 
 func (Bksp) isCommand() {}
@@ -20,4 +22,23 @@ type Map struct {
 
 func (Map) isCommand() {}
 
-type Div struct{}
+// [/A]
+type Div struct {
+	value int
+}
+
+func (Div) isCommand() {}
+
+// [*A]
+type Mult struct {
+	value int
+}
+
+func (Mult) isCommand() {}
+
+// [A]
+type Append struct {
+	value int
+}
+
+func (Append) isCommand() {}
