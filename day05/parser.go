@@ -22,4 +22,12 @@ type Token struct {
 }
 
 type Parser struct {
+	l *Lexer
+}
+
+// Parameters:
+//   - l :: an initialized lexer
+func NewParser(l *Lexer) Parser {
+	p := Parser{l: l}
+	return p
 }

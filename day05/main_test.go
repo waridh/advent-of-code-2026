@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestLexerUnit(t *testing.T) {
 	tests := []struct {
@@ -166,6 +169,30 @@ func TestLexer(t *testing.T) {
 					t.Errorf("found %v; want %v; input %v", currTok.Literal, expected.expectedLiteral, tc.input)
 				}
 			}
+		})
+	}
+}
+
+func TestNextCommand(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected Command
+	}{
+		{
+			name:  "append",
+			input: "[9]",
+			expected: Command{
+				Token: Token{Literal: "[", Type: LBRACKET},
+				Expression: IntLiteral{
+					Token: Token{Literal: "9", Type: TOKINT},
+					Value: 9,
+				},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
 		})
 	}
 }

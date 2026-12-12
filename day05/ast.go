@@ -1,44 +1,58 @@
 package main
 
-type Command interface {
-	isCommand()
+// the interface used to make the sum type of the members of the AST.
+type Node interface {
+	TokenLiteral() string
 }
 
-// [oct]
-type Oct struct{}
-
-func (Oct) isCommand() {}
-
-// [bksp]
-type Bksp struct{}
-
-func (Bksp) isCommand() {}
-
-// [A->B]
-type Map struct {
-	before int
-	after  int
+type Command struct {
+	Token      Token
+	Expression Expression
 }
 
-func (Map) isCommand() {}
-
-// [/A]
-type Div struct {
-	value int
+type Expression interface {
+	isExpression()
 }
 
-func (Div) isCommand() {}
-
-// [*A]
-type Mult struct {
-	value int
+type Identifier struct {
+	Token      Token
+	Identifier string
 }
 
-func (Mult) isCommand() {}
+func (o Identifier) TokenLiteral() string {
+	return o.Token.Literal
+}
+func (Identifier) isExpression() {}
 
-// [A]
-type Append struct {
-	value int
+type IntLiteral struct {
+	Token Token
+	Value int
 }
 
-func (Append) isCommand() {}
+func (o IntLiteral) TokenLiteral() string {
+	return o.Token.Literal
+}
+func (IntLiteral) isExpression() {}
+
+type Infix struct {
+	Token    Token
+	Left     Expression
+	Right    Expression
+	Operator string
+}
+
+func (Infix) isExpression() {}
+func (o Infix) TokenLiteral() string {
+	return o.Token.Literal
+}
+
+type Prefix struct {
+	Token    Token
+	Operator string
+	Operand  Expression
+}
+
+func (Prefix) isExpression() {}
+func (o Prefix) TokenLiteral() string {
+	return o.Token.Literal
+}
