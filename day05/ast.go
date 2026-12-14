@@ -1,5 +1,10 @@
 package main
 
+import (
+	"fmt"
+	"strconv"
+)
+
 // the interface used to make the sum type of the members of the AST.
 type Node interface {
 	TokenLiteral() string
@@ -27,6 +32,19 @@ func (Identifier) isExpression() {}
 type IntLiteral struct {
 	Token Token
 	Value int
+}
+
+func NewIntLiteral(tok Token) (*IntLiteral, error) {
+	v, err := strconv.Atoi(tok.Literal)
+	if err != nil {
+		return nil, ErrParseFail{
+			Msg: fmt.Sprintf("failed to parse `IntLiteral`, got %v", tok.Literal),
+		}
+	}
+	return &IntLiteral{
+		Token: tok,
+		Value: v,
+	}, nil
 }
 
 func (o IntLiteral) TokenLiteral() string {
