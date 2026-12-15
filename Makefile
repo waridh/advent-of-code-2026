@@ -1,18 +1,9 @@
-# Intended use here is that you can choose the day by
-# assigning d=<day-num>
-#
-# Usage:
-#     make gen d=1 
 d ?= 1
 day := $(shell printf "day%02d" $(d))
 
-.PHONY: gen run test bench
+gen-rs:
+	@mkdir -p rust/src/bin
+	@printf '\n\nfn main() {\n\n    println!("Part 1: {}", part1(input));\n    println!("Part 2: {}", part2(input));\n}\n\nfn part1(_input: &str) -> usize { 0 }\nfn part2(_input: &str) -> usize { 0 }\n' > rust/src/bin/$(day).rs
 
-gen:
-	go run ./cmd/gen $(d)
-
-test:
-	go test -v ./$(day)
-
-bench:
-	go test -bench=. -benchmem ./$(day)
+rs:
+	cargo run --manifest-path rust/Cargo.toml --release --bin $(day)
