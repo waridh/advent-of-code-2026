@@ -35,7 +35,7 @@ where
         .into_iter()
         .map(|(k, _)| k)
         .take(3)
-        .fold(1, |acc, ele| acc * ele))
+        .product::<i64>())
 }
 
 fn part1<I, S>(reader: I) -> Result<i64, Box<dyn std::error::Error>>
