@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt::Display;
 
 use clap::Parser;
@@ -94,7 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input_aux = std::fs::read_to_string(cli.input)?;
     let input = input_aux.trim();
     println!("Part 1: {}", part1(input)?);
-    println!("Part 2: {}", part2(input));
+    println!("Part 2: {}", part2(input)?);
     Ok(())
 }
 
@@ -105,19 +106,40 @@ fn part1(input: &str) -> Result<usize, Error> {
     for instr in input.bytes() {
         let dist = pattern
             .find_char_distance(instr)
-                                .ok_or(Error::NoChar { char: instr })?;
-                                // println!("char: {}, dist: {}",instr, dist);
+            .ok_or(Error::NoChar { char: instr })?;
+        // println!("char: {}, dist: {}",instr, dist);
         let idx = pattern
             .find_char_index(instr)
             .ok_or(Error::NoChar { char: instr })?;
-                                // println!("idx: {}",idx);
+        // println!("idx: {}",idx);
         acc += dist;
         pattern.set_idx(idx)?;
     }
     Ok(acc)
 }
-fn part2(_input: &str) -> usize {
-    0
+fn part2(input: &str) -> Result<usize, Box<dyn std::error::Error>> {
+    let pattern = "rvbgyo";
+    let mut route = Route::new("roygbv")?;
+    let counter = input.bytes().fold(HashMap::new(), |mut acc, item| {
+        *acc.entry(item).or_insert(0) += 1;
+        acc
+    });
+    let mut acc = 0;
+    for key in pattern.bytes() {
+        if let Some(v) = counter.get(&key) {
+            for _ in 0..*v {
+                acc += route
+                    .find_char_distance(key)
+                    .ok_or(Error::NoChar { char: key })?;
+                route.set_idx(
+                    route
+                        .find_char_index(key)
+                        .ok_or(Error::NoChar { char: key })?,
+                )?;
+            }
+        }
+    }
+    Ok(acc)
 }
 
 #[cfg(test)]
@@ -150,10 +172,17 @@ mod tests {
     }
     #[test]
     fn test_part1_examples() -> Result<(), Box<dyn std::error::Error>> {
-        
         assert_eq!(11, part1("roygbv").unwrap());
         assert_eq!(30, part1("vbgyor").unwrap());
         assert_eq!(35, part1("vvvvvv").unwrap());
+        Ok(())
+    }
+    #[test]
+    fn test_part2_examples() -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(32, part2("rybryb").unwrap());
+        assert_eq!(33, part2("vrvbvg").unwrap());
+        assert_eq!(55, part2("groovyyoyo").unwrap());
+        assert_eq!(103, part2("roygbvroygbvroygbv").unwrap());
         Ok(())
     }
 }
