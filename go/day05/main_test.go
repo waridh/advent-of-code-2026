@@ -6,7 +6,7 @@ import (
 )
 
 func TestPart1(t *testing.T) {
-	tests := []struct {
+	tests := [...]struct {
 		name     string
 		input    []string
 		expected int
