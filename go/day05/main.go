@@ -6,7 +6,6 @@ import (
 	"advent-of-code-2026/internal/aoc"
 	"fmt"
 	"iter"
-	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -81,10 +80,10 @@ func seqConcat[T any](seqs ...iter.Seq[T]) iter.Seq[T] {
 	}
 }
 
-func part1ArenaOfElements(elements []string) iter.Seq[[]string] {
-	var ret []iter.Seq[[]string]
+func part1Sequences(elements []Button) iter.Seq[[]Button] {
+	var ret []iter.Seq[[]Button]
 	// we are getting the permutation
-	var pool [][]string
+	var pool [][]Button
 	for range 3 {
 		pool = append(pool, elements)
 		// outer loop goes over the choose size
@@ -93,38 +92,37 @@ func part1ArenaOfElements(elements []string) iter.Seq[[]string] {
 	return seqConcat(ret...)
 }
 
-func part1ArenaToInput(p1a iter.Seq[[]string]) []string {
-	type empty struct{}
-	out := make(map[string]empty)
-	for v := range p1a {
-		out[strings.Join(v, "")] = empty{}
+func parseButtons(inputs []string) ([]Button, error) {
+	buttons := make([]Button, len(inputs))
+	for i, v := range inputs {
+		button, ok := ParseButton(v)
+		if !ok {
+			return nil, ErrParseFail{Msg: fmt.Sprintf("could not parse %v into a Button", v)}
+		}
+		buttons[i] = button
 	}
-	return slices.Sorted(maps.Keys(out))
-}
-
-func part1MakePrograms(elements []string) []string {
-	return part1ArenaToInput(part1ArenaOfElements(elements))
-}
-func part2ArenaOfElements(elements []string) iter.Seq[[]string] {
-	var ret []iter.Seq[[]string]
-	// we are getting the permutation
-	var pool [][]string
-	for range len(elements) + 3 {
-		pool = append(pool, elements)
-		// outer loop goes over the choose size
-		ret = append(ret, product(pool...))
-	}
-	return seqConcat(ret...)
-}
-
-func part2MakePrograms(elements []string) []string {
-	return part1ArenaToInput(part2ArenaOfElements(elements))
+	return buttons, nil
 }
 
 type empty struct{}
 
 func part1(elements []string) (int, error) {
-	return 0, nil
+	buttons, err := parseButtons(elements)
+	if err != nil {
+		return 0, err
+	}
+	acc := 0
+	seen := map[int]empty{}
+	for vs := range part1Sequences(buttons) {
+		res := Eval(vs, 0)
+		if _, exists := seen[res]; exists {
+		} else {
+			acc += res
+			seen[res] = empty{}
+		}
+
+	}
+	return acc, nil
 
 }
 func part2(elements []string) (int, error) {
