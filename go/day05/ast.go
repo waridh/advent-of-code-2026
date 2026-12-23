@@ -1,76 +1,43 @@
+/* this file contains the representation of the different commands that are a part of day 5
+ */
+
 package main
 
-import (
-	"fmt"
-	"strconv"
-)
+// we need to make representations for the buttons
 
-// the interface used to make the sum type of the members of the AST.
-type Node interface {
-	TokenLiteral() string
+type Button interface {
+	isButton()
 }
 
-type Command struct {
-	Token      Token
-	Expression Expression
+type Append struct {
+	value int
 }
 
-type Expression interface {
-	isExpression()
+func (Append) isButton() {}
+
+type Mult struct {
+	value int
 }
 
-type Identifier struct {
-	Token      Token
-	Identifier string
+func (Mult) isButton() {}
+
+type Div struct {
+	value int
 }
 
-func (o Identifier) TokenLiteral() string {
-	return o.Token.Literal
-}
-func (Identifier) isExpression() {}
+func (Div) isButton() {}
 
-type IntLiteral struct {
-	Token Token
-	Value int
+type Convert struct {
+	from int
+	to   int
 }
 
-func NewIntLiteral(tok Token) (*IntLiteral, error) {
-	v, err := strconv.Atoi(tok.Literal)
-	if err != nil {
-		return nil, ErrParseFail{
-			Msg: fmt.Sprintf("failed to parse `IntLiteral`, got %v", tok.Literal),
-		}
-	}
-	return &IntLiteral{
-		Token: tok,
-		Value: v,
-	}, nil
-}
+func (Convert) isButton() {}
 
-func (o IntLiteral) TokenLiteral() string {
-	return o.Token.Literal
-}
-func (IntLiteral) isExpression() {}
+type Oct struct{}
 
-type Infix struct {
-	Token    Token
-	Left     Expression
-	Right    Expression
-	Operator string
-}
+func (Oct) isButton() {}
 
-func (Infix) isExpression() {}
-func (o Infix) TokenLiteral() string {
-	return o.Token.Literal
-}
+type Bksp struct{}
 
-type Prefix struct {
-	Token    Token
-	Operator string
-	Operand  Expression
-}
-
-func (Prefix) isExpression() {}
-func (o Prefix) TokenLiteral() string {
-	return o.Token.Literal
-}
+func (Bksp) isButton() {}

@@ -1,193 +1,57 @@
+/* The goal of this file is to parse a string into a button.
+
+   The way that parsing shall be done in this module is that
+   it will try to parse from just inner expression of the
+   button. There will be a top level that deals with the
+   surrounding [].
+*/
+
 package main
 
-import "fmt"
-
-type TokenType string
-
-const (
-	TOKILLEGAL TokenType = "ILLEGAL"
-	EOF        TokenType = "EOF"
-	// pairs
-	LBRACKET TokenType = "["
-	RBRACKET TokenType = "]"
-	// operators
-	STAR  TokenType = "*"
-	SLASH TokenType = "/"
-	ARROW TokenType = "->"
-	// value types
-	TOKSYMBOL TokenType = "SYMB"
-	TOKINT    TokenType = "INT"
+import (
+	"strconv"
+	"strings"
 )
 
-type Token struct {
-	Literal string
-	Type    TokenType
-}
-
-// Representational Invariant:
-//   - After producing the next command/expression, the parser shall move
-//     to the next token that has not been parsed.
-type Parser struct {
-	currTok Token
-	peekTok Token
-	l       *Lexer
-}
-
-// Parameters:
-//   - l :: an initialized lexer
-func NewParser(l *Lexer) Parser {
-	p := Parser{l: l}
-	p.nextToken()
-	p.nextToken()
-	return p
-}
-
-func (p *Parser) nextToken() {
-	p.currTok = p.peekTok
-	p.peekTok = p.l.NextToken()
-}
-
-// Precondition:
-//   - The token stream is on the first character of the prefix expression
+// Preconditions:
+//   - The surrounding [] has been unwrapped from the button.
 //
-// Postcondition:
-//   - The token stream is left on the next token that has not been read
-func (p *Parser) parsePrefix() (*Prefix, error) {
-	op := p.currTok
-	p.nextToken()
-	value, err := p.parseValue()
+// Postconditions:
+//   - When the `input` could be parsed into a Mult, returns
+//     the corresponding Mult and true
+//   - When the `input` could not be parsed into Mult, returns
+//     the empty Mult and false
+func parseMult(input string) (Mult, bool) {
+	cleaned := strings.TrimSpace(input)
+	if len(cleaned) < 2 {
+		return Mult{}, false
+	}
+	if cleaned[0] != '*' {
+		return Mult{}, false
+	}
+	value, err := strconv.Atoi(cleaned[1:])
 	if err != nil {
-		return nil, err
+		return Mult{}, false
 	}
-	if value == nil {
-		return nil, ErrParseFail{Msg: "found nil when expecting value"}
-	}
-	ret := Prefix{
-		Token:    op,
-		Operator: op.Literal,
-		Operand:  value,
-	}
-	return &ret, nil
+	return Mult{value: value}, true
 }
 
-// Precondition:
-//   - Token stream is currently on the left value
-//   - The peek token is an infix operator
+// Preconditions:
+//   - The surrounding [] has been unwrapped from the button.
 //
-// Postcondition:
-//   - The token stream is pointed to the next position that has not
-//     been read yet.
-func (p *Parser) parseInfix() (*Infix, error) {
-	left, err := p.parseValue()
+// Postconditions:
+//   - When the `input` could be parsed into a Append, returns
+//     the corresponding Append and true
+//   - When the `input` could not be parsed into Append, returns
+//     the empty Append and false
+func parseAppend(input string) (Append, bool) {
+	cleaned := strings.TrimSpace(input)
+	if len(cleaned) < 1 {
+		return Append{}, false
+	}
+	value, err := strconv.Atoi(cleaned)
 	if err != nil {
-		return nil, err
+		return Append{}, false
 	}
-	if left == nil {
-		return nil, ErrParseFail{Msg: "found nil when expecting value"}
-	}
-	op := p.currTok
-	p.nextToken()
-	right, err := p.parseValue()
-	if err != nil {
-		return nil, err
-	}
-	if right == nil {
-		return nil, ErrParseFail{Msg: "found nil when expecting value"}
-	}
-
-	ret := Infix{
-		Token:    op,
-		Operator: op.Literal,
-		Left:     left,
-		Right:    right,
-	}
-	return &ret, nil
-}
-
-// Precondition:
-//   - The token stream is on the first character of the expression
-//
-// Postcondition:
-//   - The token stream is left at the next token outside the expression
-func (p *Parser) parseValue() (Expression, error) {
-	defer p.nextToken()
-	switch p.currTok.Type {
-	case TOKSYMBOL:
-		return &Identifier{Token: p.currTok, Identifier: p.currTok.Literal}, nil
-	case TOKINT:
-		return NewIntLiteral(p.currTok)
-	default:
-		return nil, ErrParseFail{Msg: fmt.Sprintf("found token that is not a value: %v", p.currTok)}
-	}
-}
-
-// Function that dispatches on the current token and parse the next
-// expression.
-func (p *Parser) parseExpression() (Expression, error) {
-	switch p.currTok.Type {
-	case STAR:
-		fallthrough
-	case SLASH:
-		return p.parsePrefix()
-	case TOKSYMBOL:
-		fallthrough
-	case TOKINT:
-		if p.peekTok.Type == ARROW {
-			// this is the infix case.
-			return p.parseInfix()
-		} else {
-			return p.parseValue()
-		}
-	}
-	return nil, ErrParseFail{Msg: fmt.Sprintf("could not dispatch on %v", p.currTok)}
-}
-
-// returns (nil, nil) when we reached the end of file, else returns
-// the parsed command.
-// Precondition:
-//   - The token stream is set to [
-//
-// Postcondition:
-//   - The token stream is set to the next one that has not been read
-func (p *Parser) parseCommand() (*Command, error) {
-	// start at the current token; need to increment to the next valid state after done
-	firstTok := p.currTok
-	if firstTok.Type == EOF {
-		return nil, nil
-	}
-	if firstTok.Type != LBRACKET {
-		return nil, ErrParseFail{Msg: "command expects ["}
-	}
-	p.nextToken()
-	expr, err := p.parseExpression()
-	if err != nil {
-		return nil, err
-	}
-	if expr == nil {
-		return nil, ErrParseFail{Msg: "parsed nil expression"}
-	}
-	if p.currTok.Type != RBRACKET {
-		return nil, ErrParseFail{Msg: "] not found after parsed expression"}
-	}
-	defer p.nextToken()
-	ret := Command{
-		Token:      firstTok,
-		Expression: expr,
-	}
-	return &ret, nil
-}
-
-func (p *Parser) ParseCommands() ([]Command, error) {
-	commands := []Command{}
-	for p.currTok.Type != EOF {
-		cmd, err := p.parseCommand()
-		if err != nil {
-			return nil, err
-		}
-		if cmd == nil {
-			break
-		}
-		commands = append(commands, *cmd)
-	}
-	return commands, nil
+	return Append{value: value}, true
 }

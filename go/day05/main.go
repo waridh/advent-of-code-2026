@@ -12,16 +12,6 @@ import (
 	"strings"
 )
 
-func part1Eval(s string) (int, error) {
-	l := NewLexer(s)
-	p := NewParser(&l)
-	cmds, err := p.ParseCommands()
-	if err != nil {
-		return 0, err
-	}
-	return Eval(cmds, 0)
-}
-
 type Part int
 
 const (
@@ -134,40 +124,11 @@ func part2MakePrograms(elements []string) []string {
 type empty struct{}
 
 func part1(elements []string) (int, error) {
-	arena := part1MakePrograms(elements)
-	res := make(map[int]empty)
-	for _, v := range arena {
-		ret, err := part1Eval(v)
-		if err != nil {
-			return 0, err
-		}
-		res[ret] = empty{}
-	}
-	acc := 0
-	for v := range res {
-		acc += v
-	}
-	return acc, nil
+	return 0, nil
 
 }
 func part2(elements []string) (int, error) {
-
-	arena := part2MakePrograms(elements)
-	res := make(map[int]empty)
-	for _, v := range arena {
-		ret, err := part1Eval(v)
-		if err != nil {
-			return 0, err
-		}
-		if ret < 10000 {
-			res[ret] = empty{}
-		}
-	}
-	acc := 0
-	for v := range res {
-		acc += v
-	}
-	return acc, nil
+	return 0, nil
 
 }
 
