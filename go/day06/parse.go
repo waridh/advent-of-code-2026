@@ -10,11 +10,6 @@ import (
 	"strings"
 )
 
-type Connection struct {
-	root   int
-	others []int
-}
-
 func parseOthers(others string) ([]int, error) {
 	parts := strings.Split(others, ",")
 	var ret []int = make([]int, len(parts))
