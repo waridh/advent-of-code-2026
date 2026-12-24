@@ -48,6 +48,8 @@ func applyBksp(in int) (int, error) {
 	}
 }
 
+const intLimit = 10000
+
 func EvalStep(button Button, initial int) int {
 	newVal := 0
 	var err error = nil
@@ -66,6 +68,9 @@ func EvalStep(button Button, initial int) int {
 		newVal, err = applyBksp(initial)
 	}
 	if err != nil {
+		return initial
+	}
+	if newVal >= intLimit {
 		return initial
 	}
 	return newVal

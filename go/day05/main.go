@@ -4,6 +4,7 @@ package main
 
 import (
 	"advent-of-code-2026/internal/aoc"
+	"advent-of-code-2026/internal/stack"
 	"fmt"
 	"iter"
 	"os"
@@ -125,9 +126,52 @@ func part1(elements []string) (int, error) {
 	return acc, nil
 
 }
-func part2(elements []string) (int, error) {
-	return 0, nil
 
+type Frame struct {
+	curr int
+	idx  int
+}
+
+func part2Aux2(buttons []Button, upto int) map[int]empty {
+	seen := map[int]empty{}
+	var s stack.Stack[Frame]
+	s.Push(Frame{curr: 0, idx: 0})
+	for s.Len() > 0 {
+		// the frame we just entered is valid
+		currFrame, ok := s.PeekPtr()
+		if !ok {
+			break
+		}
+		if currFrame.idx >= len(buttons) || currFrame.idx < 0 || currFrame.curr >= upto {
+			s.Pop()
+			continue
+		}
+		seen[currFrame.curr] = empty{}
+
+		// computing the next frame
+		button := buttons[currFrame.idx]
+		currFrame.idx += 1
+		nextVal := EvalStep(button, currFrame.curr)
+
+		// verify the next frame
+		if _, ok := seen[nextVal]; ok {
+			continue
+		}
+		s.Push(Frame{curr: nextVal, idx: 0})
+	}
+	return seen
+}
+
+func part2(elements []string) (int, error) {
+	buttons, err := parseButtons(elements)
+	if err != nil {
+		return 0, err
+	}
+	acc := 0
+	for k := range part2Aux2(buttons, intLimit) {
+		acc += k
+	}
+	return acc, nil
 }
 
 func main() {
