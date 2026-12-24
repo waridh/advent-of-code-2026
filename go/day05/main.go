@@ -193,7 +193,7 @@ func main() {
 	// input validation
 	source := os.Args[2]
 	if exists, err := aoc.FileExists(source); err != nil || !exists {
-		fmt.Fprintf(os.Stderr, "Error: %s is not a file", source)
+		fmt.Fprintf(os.Stderr, "Error: %s is not a file\n", source)
 		os.Exit(1)
 	}
 
