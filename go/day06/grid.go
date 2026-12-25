@@ -107,6 +107,7 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 	// 1. elaborate the connection so all nodes have a list of all the
 	//    other nodes that it is connected to
 	elaborate := make(map[int]set.Set[int])
+
 	for _, c := range connections {
 		// dealing with root
 		appendElaboration(elaborate, c.root, c.others...)
@@ -121,7 +122,7 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 
 	if len(elaborate) == 1 {
 		grid := NewGridWithSize(1)
-		for k, _ := range elaborate {
+		for k := range elaborate {
 			grid.Set(0, 0, k)
 		}
 		return grid, nil
@@ -152,7 +153,8 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		}
 	}
 
-	fmt.Printf("\ncorners:\n\t%v\nedges:\n\t%v\nbodies:\n\t%v", corners, edges, bodies)
+	// TODO: Remove
+	fmt.Printf("\ncorners:\n\t%v\nedges:\n\t%v\nbodies:\n\t%v\n\n", corners, edges, bodies)
 
 	// 3. Build grid with right size based on classification
 	sideLength := (edges.Len() / 4) + 2
@@ -178,18 +180,18 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		return grid, nil
 	}
 
-	// 4. populate one corner (top left)
-	var tl int
-	for k := range corners.All() {
-		tl = k
-		break
+	// local mutation helper functions
+	var gridInsert func(row int, col int, value int)
+	gridInsert = func(row int, col int, value int) {
+		grid.Set(row, col, value)
+		placed.Insert(value)
 	}
-	grid.Set(0, 0, tl)
-	placed.Insert(tl)
 
-	// 5. populate a row from the corner (move right from corner)
-	{
-		row := 0
+	// helper funcion that builds the edge from a left corner. That
+	// left corner must already be placed for this function to operate
+	// correctly.
+	var insertHorizontalEdgeFromLC func(row int) error
+	insertHorizontalEdgeFromLC = func(row int) error {
 		for i := 1; i < grid.Len()-1; i++ {
 			prevIdx := i - 1
 			if prevIdx < 0 {
@@ -199,16 +201,31 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 			prevVal := grid.Get(row, prevIdx)
 			currVal, ok := findNextUnplacedConnection(elaborate, placed, edges, prevVal)
 			if !ok {
-				return Grid{}, ErrParseFailure{
+				return ErrParseFailure{
 					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
 				}
 			}
-			grid.Set(row, i, currVal)
-			placed.Insert(currVal)
+			gridInsert(row, i, currVal)
 		}
+		return nil
 	}
 
+	var tl int
 	var tr int
+	var bl int
+	var br int
+
+	// 4. populate one corner (top left)
+
+	for k := range corners.All() {
+		tl = k
+		break
+	}
+	gridInsert(0, 0, tl)
+
+	// 5. populate a row from the corner (move right from corner)
+	insertHorizontalEdgeFromLC(0)
+
 	{
 		trM1 := grid.Get(0, grid.Len()-2)
 		var ok bool
@@ -218,8 +235,7 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 				Msg: fmt.Sprintf("Missing corner; no connection for %v", trM1),
 			}
 		}
-		grid.Set(0, grid.Len()-1, tr)
-		placed.Insert(tr)
+		gridInsert(0, grid.Len()-1, tr)
 	}
 	// 6. grow the left edge by one
 	// 7. dynamic part, use the left edge/ele and the row above
@@ -240,13 +256,28 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevFirst),
 				}
 			}
-			grid.Set(row, 0, rowHead)
-			placed.Insert(rowHead)
+			gridInsert(row, 0, rowHead)
 
 			// here is where we fill in the body rows
 			for col := 1; col < tailIdx; col++ {
-				// l := grid.Get(col-1, row)
-				// u := grid.Get(col, row-1)
+				l := grid.Get(row, col-1)
+				u := grid.Get(prevRow, col)
+
+				found := false
+				for b := range bodies.All() {
+					s := elaborate[b]
+					if s.Contains(l) && s.Contains(u) && !placed.Contains(b) {
+						gridInsert(row, col, b)
+						found = true
+						break
+					}
+				}
+				if !found {
+					var zero Grid
+					return zero, ErrParseFailure{
+						Msg: fmt.Sprintf("could not find connection for %v and %v\n", l, u),
+					}
+
 			}
 
 			// here, we fill in the edge
@@ -257,12 +288,10 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevTail),
 				}
 			}
-			grid.Set(row, tailIdx, rowTail)
+			gridInsert(row, tailIdx, rowTail)
 		}
 	}
 	// TODO: Add a function that computes the corner connected to an edge
-	var bl int
-	var br int
 	{
 		lastRow := grid.Len() - 1
 		blM1 := grid.Get(lastRow-1, 0)
@@ -273,28 +302,10 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 				Msg: fmt.Sprintf("Missing corner; no connection for %v", blM1),
 			}
 		}
-		grid.Set(lastRow, 0, bl)
-		placed.Insert(bl)
+		gridInsert(lastRow, 0, bl)
 
 		// 5. populate a row from the corner (move right from corner)
-		{
-			for i := 1; i < grid.Len()-1; i++ {
-				prevIdx := i - 1
-				if prevIdx < 0 {
-					panic("we got negative index")
-				}
-
-				prevVal := grid.Get(lastRow, prevIdx)
-				currVal, ok := findNextUnplacedConnection(elaborate, placed, edges, prevVal)
-				if !ok {
-					return Grid{}, ErrParseFailure{
-						Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
-					}
-				}
-				grid.Set(lastRow, i, currVal)
-				placed.Insert(currVal)
-			}
-		}
+		insertHorizontalEdgeFromLC(lastRow)
 
 		{
 			found := false
@@ -313,9 +324,61 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 					Msg: fmt.Sprintf("Missing corner; no connection for %v", brM1),
 				}
 			}
-			grid.Set(lastRow, grid.Len()-1, br)
-			placed.Insert(br)
+			gridInsert(lastRow, grid.Len()-1, br)
 		}
+	}
+
+	// verify the grid
+	{
+		cornerIdx := grid.Len() - 1
+		for _, i := range []int{0, cornerIdx} {
+			for _, j := range []int{0, cornerIdx} {
+				c := grid.Get(i, j)
+				if !corners.Contains(c) {
+					var zero Grid
+					return zero, ErrParseFailure{
+						Msg: fmt.Sprintf("found corner that is not a corner: %v @ %v, %v", c, i, j),
+					}
+				}
+			}
+		}
+		// horizontal iteration
+		for _, i := range []int{0, cornerIdx} {
+			for j := 1; j < cornerIdx; j++ {
+				e := grid.Get(i, j)
+				if !edges.Contains(e) {
+					var zero Grid
+					return zero, ErrParseFailure{
+						Msg: fmt.Sprintf("found edge that is not an edge: %v @ %v, %v", e, i, j),
+					}
+				}
+			}
+		}
+		// vertical iteration
+		for i := 1; i < cornerIdx; i++ {
+			for _, j := range []int{0, cornerIdx} {
+				e := grid.Get(i, j)
+				if !edges.Contains(e) {
+					var zero Grid
+					return zero, ErrParseFailure{
+						Msg: fmt.Sprintf("found edge that is not an edge: %v @ %v, %v", e, i, j),
+					}
+				}
+			}
+		}
+		// bodies
+		for i := 1; i < cornerIdx; i++ {
+			for j := 1; j < cornerIdx; j++ {
+				b := grid.Get(i, j)
+				if !bodies.Contains(b) {
+					var zero Grid
+					return zero, ErrParseFailure{
+						Msg: fmt.Sprintf("found body that is not a body: %v @ %v, %v", b, i, j),
+					}
+				}
+			}
+		}
+
 	}
 
 	return grid, nil
