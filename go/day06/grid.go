@@ -84,6 +84,25 @@ func appendElaboration(m map[int]set.Set[int], key int, rest ...int) {
 	m[key] = s
 }
 
+// TODO: Having a set difference operation would simplify this
+
+// this function finds the next cell that is connected to the current
+// cell that has not been placed yet. It takes elaborated, which is a
+// map of all the cells and a
+// set of other cells that the current cell is connected to. It also
+// takes placed, which is a set of the cells that have already been
+// placed. The `pool` set is the set of cells that could be queried from
+func findNextUnplacedConnection(elaborated map[int]set.Set[int], placed set.Set[int], pool set.Set[int], current int) (int, bool) {
+	// over all the edges, find the one that is connected
+	for c := range pool.All() {
+		s := elaborated[c]
+		if s.Contains(current) && !placed.Contains(c) {
+			return c, true
+		}
+	}
+	return current, false
+}
+
 func GridFromConnection(connections []Connection) (Grid, error) {
 	// 1. elaborate the connection so all nodes have a list of all the
 	//    other nodes that it is connected to
@@ -136,7 +155,8 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 	fmt.Printf("\ncorners:\n\t%v\nedges:\n\t%v\nbodies:\n\t%v", corners, edges, bodies)
 
 	// 3. Build grid with right size based on classification
-	grid := NewGridWithSize(edges.Len() / 4)
+	sideLength := (edges.Len() / 4) + 2
+	grid := NewGridWithSize(sideLength)
 	placed := set.New[int]()
 
 	// clearing out the edge cases
@@ -168,45 +188,32 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 	placed.Insert(tl)
 
 	// 5. populate a row from the corner (move right from corner)
-	for i := 1; i < grid.Len()-1; i++ {
-		prevIdx := i - 1
-		if prevIdx < 0 {
-			panic("we got negative index")
-		}
+	{
+		row := 0
+		for i := 1; i < grid.Len()-1; i++ {
+			prevIdx := i - 1
+			if prevIdx < 0 {
+				panic("we got negative index")
+			}
 
-		prevVal := grid.Get(0, prevIdx)
-		var currVal int
-		found := false
-		for edgeCell := range edges.All() {
-			s := elaborate[edgeCell]
-			if s.Contains(prevVal) && !placed.Contains(edgeCell) {
-				currVal = edgeCell
-				found = true
-				break
+			prevVal := grid.Get(row, prevIdx)
+			currVal, ok := findNextUnplacedConnection(elaborate, placed, edges, prevVal)
+			if !ok {
+				return Grid{}, ErrParseFailure{
+					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
+				}
 			}
+			grid.Set(row, i, currVal)
+			placed.Insert(currVal)
 		}
-		if !found {
-			return Grid{}, ErrParseFailure{
-				Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
-			}
-		}
-		grid.Set(0, i, currVal)
-		placed.Insert(currVal)
 	}
+
 	var tr int
 	{
-		found := false
 		trM1 := grid.Get(0, grid.Len()-2)
-		fmt.Printf("\n\nfound value: %v\n\n", trM1)
-		s := elaborate[trM1]
-		for c := range corners.All() {
-			if s.Contains(c) {
-				tr = c
-				found = true
-				break
-			}
-		}
-		if !found {
+		var ok bool
+		tr, ok = findNextUnplacedConnection(elaborate, placed, corners, trM1)
+		if !ok {
 			return Grid{}, ErrParseFailure{
 				Msg: fmt.Sprintf("Missing corner; no connection for %v", trM1),
 			}
@@ -220,6 +227,96 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 	// 8. if the left edge hit a corner again, just build
 	//    the rest of the row using the same algorithm
 	//    as the top.
+	{
+		tailIdx := grid.Len() - 1
+		// first, we need to iterate over all the rows that
+		// are not at the border
+		for row := 1; row < grid.Len()-1; row++ {
+			prevRow := row - 1
+			prevFirst := grid.Get(prevRow, 0)
+			rowHead, ok := findNextUnplacedConnection(elaborate, placed, edges, prevFirst)
+			if !ok {
+				return Grid{}, ErrParseFailure{
+					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevFirst),
+				}
+			}
+			grid.Set(row, 0, rowHead)
+			placed.Insert(rowHead)
+
+			// here is where we fill in the body rows
+			for col := 1; col < tailIdx; col++ {
+				// l := grid.Get(col-1, row)
+				// u := grid.Get(col, row-1)
+			}
+
+			// here, we fill in the edge
+			prevTail := grid.Get(prevRow, tailIdx)
+			rowTail, ok := findNextUnplacedConnection(elaborate, placed, edges, prevTail)
+			if !ok {
+				return Grid{}, ErrParseFailure{
+					Msg: fmt.Sprintf("Missing edge; no connection for %v", prevTail),
+				}
+			}
+			grid.Set(row, tailIdx, rowTail)
+		}
+	}
+	// TODO: Add a function that computes the corner connected to an edge
+	var bl int
+	var br int
+	{
+		lastRow := grid.Len() - 1
+		blM1 := grid.Get(lastRow-1, 0)
+		var ok bool
+		bl, ok = findNextUnplacedConnection(elaborate, placed, corners, blM1)
+		if !ok {
+			return Grid{}, ErrParseFailure{
+				Msg: fmt.Sprintf("Missing corner; no connection for %v", blM1),
+			}
+		}
+		grid.Set(lastRow, 0, bl)
+		placed.Insert(bl)
+
+		// 5. populate a row from the corner (move right from corner)
+		{
+			for i := 1; i < grid.Len()-1; i++ {
+				prevIdx := i - 1
+				if prevIdx < 0 {
+					panic("we got negative index")
+				}
+
+				prevVal := grid.Get(lastRow, prevIdx)
+				currVal, ok := findNextUnplacedConnection(elaborate, placed, edges, prevVal)
+				if !ok {
+					return Grid{}, ErrParseFailure{
+						Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
+					}
+				}
+				grid.Set(lastRow, i, currVal)
+				placed.Insert(currVal)
+			}
+		}
+
+		{
+			found := false
+			brM1 := grid.Get(lastRow, grid.Len()-2)
+			fmt.Printf("\n\nfound value: %v\n\n", brM1)
+			s := elaborate[brM1]
+			for c := range corners.All() {
+				if s.Contains(c) {
+					br = c
+					found = true
+					break
+				}
+			}
+			if !found {
+				return Grid{}, ErrParseFailure{
+					Msg: fmt.Sprintf("Missing corner; no connection for %v", brM1),
+				}
+			}
+			grid.Set(lastRow, grid.Len()-1, br)
+			placed.Insert(br)
+		}
+	}
 
 	return grid, nil
 }
