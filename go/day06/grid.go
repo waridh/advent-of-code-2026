@@ -15,6 +15,22 @@ type Grid struct {
 	grid [][]int
 }
 
+func (g Grid) Equal(other Grid) bool {
+	if g.Len() != other.Len() {
+		return false
+	}
+	for i := range g.Len() {
+		for j := range g.Len() {
+			ours := g.Get(i, j)
+			theirs := other.Get(i, j)
+			if ours != theirs {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (g Grid) Len() int {
 	return len(g.grid)
 }
@@ -25,6 +41,53 @@ func (g *Grid) Set(row, col, value int) {
 
 func (g *Grid) Get(row, col int) int {
 	return g.grid[row][col]
+}
+
+// mutating method that rotates the current grid clockwise by 90 degrees
+func (g *Grid) Clockwise() {
+	var hlim int
+	if g.Len()%2 == 0 {
+		hlim = g.Len() / 2
+	} else {
+		hlim = (g.Len() / 2) + 1
+	}
+	vlim := g.Len() / 2
+	bound := g.Len() - 1
+
+	for row := range vlim {
+		for col := range hlim {
+			var points [4][2]int
+			var values [4]int
+
+			points[0] = [2]int{row, col}
+			points[1] = [2]int{col, bound - row}
+			points[2] = [2]int{bound - row, bound - col}
+			points[3] = [2]int{bound - col, row}
+
+			for i, coord := range points {
+				values[i] = g.Get(coord[0], coord[1])
+			}
+
+			for i := range len(points) - 1 {
+				nextPoint := points[i+1]
+				g.Set(nextPoint[0], nextPoint[1], values[i])
+			}
+			g.Set(points[0][0], points[0][1], values[len(values)-1])
+		}
+	}
+
+}
+
+func (g Grid) FindCoord(value int) ([2]int, bool) {
+	for row := range g.Len() {
+		for col := range g.Len() {
+			if g.Get(row, col) == value {
+				return [2]int{row, col}, true
+			}
+		}
+	}
+	var ret [2]int
+	return ret, false
 }
 
 // expecting size to be a positive integer
@@ -39,6 +102,19 @@ func NewGridWithSize(size int) Grid {
 		grid[i] = backing[i*size : ((i + 1) * size)]
 	}
 	return Grid{grid: grid}
+}
+
+// input should be a square 2-D array; meaning that every inner slice should
+// have the same length as the outer slice.
+func NewFromSlice(input [][]int) Grid {
+	expectedSize := len(input)
+	grid := NewGridWithSize(expectedSize)
+	for i, row := range input {
+		for j, cell := range row {
+			grid.Set(i, j, cell)
+		}
+	}
+	return grid
 }
 
 func (g Grid) Format(f fmt.State, verb rune) {
@@ -118,8 +194,6 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		}
 	}
 
-	fmt.Printf("%v", elaborate)
-
 	if len(elaborate) == 1 {
 		grid := NewGridWithSize(1)
 		for k := range elaborate {
@@ -152,9 +226,6 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 			Msg: fmt.Sprintf("the following keys are not corners, edges or body: %v", classifyError),
 		}
 	}
-
-	// TODO: Remove
-	fmt.Printf("\ncorners:\n\t%v\nedges:\n\t%v\nbodies:\n\t%v\n\n", corners, edges, bodies)
 
 	// 3. Build grid with right size based on classification
 	sideLength := (edges.Len() / 4) + 2
@@ -277,7 +348,7 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 					return zero, ErrParseFailure{
 						Msg: fmt.Sprintf("could not find connection for %v and %v\n", l, u),
 					}
-
+				}
 			}
 
 			// here, we fill in the edge
@@ -310,7 +381,7 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		{
 			found := false
 			brM1 := grid.Get(lastRow, grid.Len()-2)
-			fmt.Printf("\n\nfound value: %v\n\n", brM1)
+
 			s := elaborate[brM1]
 			for c := range corners.All() {
 				if s.Contains(c) {
