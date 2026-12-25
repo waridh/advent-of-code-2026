@@ -3,8 +3,28 @@
 
 package main
 
+import (
+	"advent-of-code-2026/internal/set"
+	"fmt"
+	"strings"
+)
+
+// One of the invariant of this type is that there is an equal number
+// of rows and columns
 type Grid struct {
 	grid [][]int
+}
+
+func (g Grid) Len() int {
+	return len(g.grid)
+}
+
+func (g *Grid) Set(row, col, value int) {
+	g.grid[row][col] = value
+}
+
+func (g *Grid) Get(row, col int) int {
+	return g.grid[row][col]
 }
 
 // expecting size to be a positive integer
@@ -21,14 +41,185 @@ func NewGridWithSize(size int) Grid {
 	return Grid{grid: grid}
 }
 
+func (g Grid) Format(f fmt.State, verb rune) {
+	if !f.Flag('+') {
+		size := g.Len()
+		fmt.Fprintf(f, "Grid(%vx%v)", size, size)
+		return
+	}
+	var sb strings.Builder
+	for r, row := range g.grid {
+		if r > 0 {
+			sb.WriteByte('\n')
+		}
+		for c, col := range row {
+			if c > 0 {
+				sb.WriteByte(' ')
+			}
+			fmt.Fprintf(&sb, "%v", col)
+		}
+	}
+	fmt.Fprint(f, sb.String())
+}
+
+func CreateIfNot[T comparable, S any](m map[T]S, key T, cons func() S) {
+	if _, ok := m[key]; !ok {
+		m[key] = cons()
+	}
+}
+func addToSet[T comparable](s *set.Set[T], exclude T, rest ...T) {
+	for _, r := range rest {
+		if r != exclude {
+			s.Insert(r)
+		}
+	}
+}
+
+func appendElaboration(m map[int]set.Set[int], key int, rest ...int) {
+	CreateIfNot(m, key, func() set.Set[int] {
+		return set.New[int]()
+	})
+	s := m[key]
+	addToSet(&s, key, rest...)
+	m[key] = s
+}
+
 func GridFromConnection(connections []Connection) (Grid, error) {
 	// 1. elaborate the connection so all nodes have a list of all the
 	//    other nodes that it is connected to
+	elaborate := make(map[int]set.Set[int])
+	for _, c := range connections {
+		// dealing with root
+		appendElaboration(elaborate, c.root, c.others...)
+
+		// dealing with the rest
+		for _, o := range c.others {
+			appendElaboration(elaborate, o, c.root)
+		}
+	}
+
+	fmt.Printf("%v", elaborate)
+
+	if len(elaborate) == 1 {
+		grid := NewGridWithSize(1)
+		for k, _ := range elaborate {
+			grid.Set(0, 0, k)
+		}
+		return grid, nil
+	}
+
 	// 2. Classify the elaborated connections
+	corners := set.New[int]()
+	edges := set.New[int]()
+	bodies := set.New[int]()
+	var classifyError []int
+
+	for k, v := range elaborate {
+		switch v.Len() {
+		case 2:
+			corners.Insert(k)
+		case 3:
+			edges.Insert(k)
+		case 4:
+			bodies.Insert(k)
+		default:
+			classifyError = append(classifyError, k)
+		}
+	}
+
+	if len(classifyError) != 0 {
+		return Grid{}, ErrParseFailure{
+			Msg: fmt.Sprintf("the following keys are not corners, edges or body: %v", classifyError),
+		}
+	}
+
+	fmt.Printf("\ncorners:\n\t%v\nedges:\n\t%v\nbodies:\n\t%v", corners, edges, bodies)
+
 	// 3. Build grid with right size based on classification
-	// 4. populate the corners
-	// 5. populate the edges
-	// 6. populate the body
-	grid := NewGridWithSize(0)
+	grid := NewGridWithSize(edges.Len() / 4)
+	placed := set.New[int]()
+
+	// clearing out the edge cases
+	switch grid.Len() {
+	case 0:
+		return grid, nil
+	case 1:
+		for k := range elaborate {
+			grid.Set(0, 0, k)
+		}
+		return grid, nil
+	case 2:
+		idx := 0
+		for k := range corners.All() {
+			row, col := idx/2, idx%2
+			grid.Set(row, col, k)
+			idx++
+		}
+		return grid, nil
+	}
+
+	// 4. populate one corner (top left)
+	var tl int
+	for k := range corners.All() {
+		tl = k
+		break
+	}
+	grid.Set(0, 0, tl)
+	placed.Insert(tl)
+
+	// 5. populate a row from the corner (move right from corner)
+	for i := 1; i < grid.Len()-1; i++ {
+		prevIdx := i - 1
+		if prevIdx < 0 {
+			panic("we got negative index")
+		}
+
+		prevVal := grid.Get(0, prevIdx)
+		var currVal int
+		found := false
+		for edgeCell := range edges.All() {
+			s := elaborate[edgeCell]
+			if s.Contains(prevVal) && !placed.Contains(edgeCell) {
+				currVal = edgeCell
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Grid{}, ErrParseFailure{
+				Msg: fmt.Sprintf("Missing edge; no connection for %v", prevVal),
+			}
+		}
+		grid.Set(0, i, currVal)
+		placed.Insert(currVal)
+	}
+	var tr int
+	{
+		found := false
+		trM1 := grid.Get(0, grid.Len()-2)
+		fmt.Printf("\n\nfound value: %v\n\n", trM1)
+		s := elaborate[trM1]
+		for c := range corners.All() {
+			if s.Contains(c) {
+				tr = c
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Grid{}, ErrParseFailure{
+				Msg: fmt.Sprintf("Missing corner; no connection for %v", trM1),
+			}
+		}
+		grid.Set(0, grid.Len()-1, tr)
+		placed.Insert(tr)
+	}
+	// 6. grow the left edge by one
+	// 7. dynamic part, use the left edge/ele and the row above
+	//    to compute what the current cell should be
+	// 8. if the left edge hit a corner again, just build
+	//    the rest of the row using the same algorithm
+	//    as the top.
+
 	return grid, nil
 }
