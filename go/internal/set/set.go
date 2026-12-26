@@ -23,6 +23,22 @@ func New[T comparable](items ...T) Set[T] {
 	return s
 }
 
+func NewFromSlice[T comparable](items ...[]T) Set[T] {
+	size := 0
+	for _, ts := range items {
+		size += len(ts)
+	}
+	s := Set[T]{
+		items: make(map[T]struct{}, size),
+	}
+	for _, ts := range items {
+		for _, t := range ts {
+			s.Insert(t)
+		}
+	}
+	return s
+}
+
 func (s Set[T]) String() string {
 	var sb strings.Builder
 	sb.WriteString("set{")
@@ -36,6 +52,15 @@ func (s Set[T]) String() string {
 	}
 	sb.WriteByte('}')
 	return sb.String()
+}
+
+func (s *Set[T]) Union(other Set[T]) Set[T] {
+	new := Set[T]{
+		items: make(map[T]struct{}, s.Len()+other.Len()),
+	}
+	maps.Copy(new.items, s.items)
+	maps.Copy(new.items, other.items)
+	return new
 }
 
 func (s *Set[T]) Len() int {

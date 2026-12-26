@@ -49,3 +49,14 @@ func TestSetBasic(t *testing.T) {
 	assertNotContains(t, s, 99)
 	assertNotContains(t, s, 7)
 }
+func TestSetUnion(t *testing.T) {
+	s1 := NewFromSlice[int]([]int{6, 7, 8})
+	s2 := NewFromSlice[int]([]int{1, 2, 3})
+	expected := []int{1, 2, 3, 6, 7, 8}
+	s := s1.Union(s2)
+	for _, e := range expected {
+		if !s.Contains(e) {
+			t.Errorf("%v not in %v", e, s)
+		}
+	}
+}

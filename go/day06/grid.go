@@ -287,32 +287,72 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		return nil
 	}
 
-	var tl int
-	var tr int
-	var bl int
-
-	// 4. populate one corner (top left)
-
-	for k := range corners.All() {
-		tl = k
-		break
-	}
-	gridInsert(0, 0, tl)
-
-	// 5. populate a row from the corner (move right from corner)
-	insertHorizontalEdgeFromLC(0)
-
-	{
-		trM1 := grid.Get(0, grid.Len()-2)
-		var ok bool
-		tr, ok = findNextUnplacedConnection(elaborate, placed, corners, trM1)
+	var insertRightCorner func(row int) error
+	insertRightCorner = func(row int) error {
+		c := grid.Get(row, grid.Len()-2)
+		tr, ok := findNextUnplacedConnection(elaborate, placed, corners, c)
 		if !ok {
-			return Grid{}, ErrParseFailure{
-				Msg: fmt.Sprintf("Missing corner; no connection for %v", trM1),
+			return ErrParseFailure{
+				Msg: fmt.Sprintf("Missing corner; no connection for %v", c),
 			}
 		}
-		gridInsert(0, grid.Len()-1, tr)
+		gridInsert(row, grid.Len()-1, tr)
+		return nil
 	}
+
+	var insertBodyRow func(row int) error
+	insertBodyRow = func(row int) error {
+		if row < 1 {
+			return ErrParseFailure{
+				Msg: fmt.Sprintf("row < 1; found %v", row),
+			}
+		}
+		tailIdx := grid.Len() - 1
+		prevRow := row - 1
+		// here is where we fill in the body rows
+		for col := 1; col < tailIdx; col++ {
+			l := grid.Get(row, col-1)
+			u := grid.Get(prevRow, col)
+
+			found := false
+			for b := range bodies.All() {
+				s := elaborate[b]
+				if s.Contains(l) && s.Contains(u) && !placed.Contains(b) {
+					gridInsert(row, col, b)
+					found = true
+					break
+				}
+			}
+			if !found {
+				return ErrParseFailure{
+					Msg: fmt.Sprintf("could not find connection for %v and %v\n", l, u),
+				}
+			}
+		}
+
+		return nil
+	}
+
+	// 4. populate one corner (top left)
+	{
+		var tl int
+		for k := range corners.All() {
+			tl = k
+			break
+		}
+		gridInsert(0, 0, tl)
+	}
+
+	// 5. populate a row from the corner (move right from corner)
+	if err := insertHorizontalEdgeFromLC(0); err != nil {
+		var zero Grid
+		return zero, err
+	}
+	if err := insertRightCorner(0); err != nil {
+		var zero Grid
+		return zero, err
+	}
+
 	// 6. grow the left edge by one
 	// 7. dynamic part, use the left edge/ele and the row above
 	//    to compute what the current cell should be
@@ -335,25 +375,9 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 			gridInsert(row, 0, rowHead)
 
 			// here is where we fill in the body rows
-			for col := 1; col < tailIdx; col++ {
-				l := grid.Get(row, col-1)
-				u := grid.Get(prevRow, col)
-
-				found := false
-				for b := range bodies.All() {
-					s := elaborate[b]
-					if s.Contains(l) && s.Contains(u) && !placed.Contains(b) {
-						gridInsert(row, col, b)
-						found = true
-						break
-					}
-				}
-				if !found {
-					var zero Grid
-					return zero, ErrParseFailure{
-						Msg: fmt.Sprintf("could not find connection for %v and %v\n", l, u),
-					}
-				}
+			if err := insertBodyRow(row); err != nil {
+				var zero Grid
+				return zero, err
 			}
 
 			// here, we fill in the edge
@@ -367,12 +391,12 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 			gridInsert(row, tailIdx, rowTail)
 		}
 	}
-	// TODO: Add a function that computes the corner connected to an edge
+
 	{
 		lastRow := grid.Len() - 1
+
 		blM1 := grid.Get(lastRow-1, 0)
-		var ok bool
-		bl, ok = findNextUnplacedConnection(elaborate, placed, corners, blM1)
+		bl, ok := findNextUnplacedConnection(elaborate, placed, corners, blM1)
 		if !ok {
 			return Grid{}, ErrParseFailure{
 				Msg: fmt.Sprintf("Missing corner; no connection for %v", blM1),
@@ -381,18 +405,14 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		gridInsert(lastRow, 0, bl)
 
 		// 5. populate a row from the corner (move right from corner)
-		insertHorizontalEdgeFromLC(lastRow)
+		if err := insertHorizontalEdgeFromLC(lastRow); err != nil {
+			var zero Grid
+			return zero, err
+		}
 
-		{
-			brM1 := grid.Get(lastRow, grid.Len()-2)
-			br, ok := findNextUnplacedConnection(elaborate, placed, corners, brM1)
-
-			if !ok {
-				return Grid{}, ErrParseFailure{
-					Msg: fmt.Sprintf("Missing corner; no connection for %v", brM1),
-				}
-			}
-			gridInsert(lastRow, grid.Len()-1, br)
+		if err := insertRightCorner(lastRow); err != nil {
+			var zero Grid
+			return zero, err
 		}
 	}
 
