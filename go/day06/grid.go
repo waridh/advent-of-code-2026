@@ -6,7 +6,6 @@ package main
 import (
 	"advent-of-code-2026/internal/set"
 	"fmt"
-
 	"slices"
 	"strings"
 )
