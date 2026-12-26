@@ -123,3 +123,47 @@ func TestClockwise(t *testing.T) {
 		})
 	}
 }
+func TestReflect(t *testing.T) {
+	tests := [...]struct {
+		name           string
+		initial        [][]int
+		expectedStates [][]int
+	}{
+		{
+			name: "3x3",
+			initial: [][]int{
+				{4, 9, 2},
+				{1, 6, 5},
+				{3, 8, 7},
+			},
+			expectedStates: [][]int{
+				{2, 9, 4},
+				{5, 6, 1},
+				{7, 8, 3},
+			},
+		}, {
+			name: "4x4",
+			initial: [][]int{
+				{1, 2, 3, 4},
+				{5, 6, 7, 8},
+				{9, 10, 11, 12},
+				{13, 14, 15, 16},
+			},
+			expectedStates: [][]int{
+
+				{4, 3, 2, 1},
+				{8, 7, 6, 5},
+				{12, 11, 10, 9},
+				{16, 15, 14, 13},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			init := NewFromSlice(tc.initial)
+			init.Reflect()
+			assertGridEqual(t, init, tc.expectedStates)
+
+		})
+	}
+}

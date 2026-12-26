@@ -6,6 +6,8 @@ package main
 import (
 	"advent-of-code-2026/internal/set"
 	"fmt"
+
+	"slices"
 	"strings"
 )
 
@@ -41,6 +43,12 @@ func (g *Grid) Set(row, col, value int) {
 
 func (g *Grid) Get(row, col int) int {
 	return g.grid[row][col]
+}
+
+func (g *Grid) Reflect() {
+	for _, row := range g.grid {
+		slices.Reverse(row)
+	}
 }
 
 // mutating method that rotates the current grid clockwise by 90 degrees
@@ -96,10 +104,8 @@ func NewGridWithSize(size int) Grid {
 		panic("buffer: negative size")
 	}
 	grid := make([][]int, size)
-	// using a backing array for faster alloc
-	backing := make([]int, size*size)
 	for i := range grid {
-		grid[i] = backing[i*size : ((i + 1) * size)]
+		grid[i] = make([]int, size)
 	}
 	return Grid{grid: grid}
 }
@@ -284,7 +290,6 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 	var tl int
 	var tr int
 	var bl int
-	var br int
 
 	// 4. populate one corner (top left)
 
@@ -379,18 +384,10 @@ func GridFromConnection(connections []Connection) (Grid, error) {
 		insertHorizontalEdgeFromLC(lastRow)
 
 		{
-			found := false
 			brM1 := grid.Get(lastRow, grid.Len()-2)
+			br, ok := findNextUnplacedConnection(elaborate, placed, corners, brM1)
 
-			s := elaborate[brM1]
-			for c := range corners.All() {
-				if s.Contains(c) {
-					br = c
-					found = true
-					break
-				}
-			}
-			if !found {
+			if !ok {
 				return Grid{}, ErrParseFailure{
 					Msg: fmt.Sprintf("Missing corner; no connection for %v", brM1),
 				}
