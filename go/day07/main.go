@@ -31,9 +31,20 @@ func solution(input iter.Seq2[string, error], target ID) ([2]int, error) {
 }
 
 func part1(input iter.Seq2[string, error]) ([2]int, error) {
-	return solution(input, "SHOVEL")
+	constraints, err := ParseLines(input)
+	if err != nil {
+		var zero [2]int
+		return zero, err
+	}
+	return constraints.Eval("SHOVEL")
 }
 func part2(input iter.Seq2[string, error]) ([2]int, error) {
+	/* What would I like to do to solve this?
+	   1.  Convert acyclic directed graph approach into a generalized graph.
+	   1.a log where all IDs are used
+	   2.  prevent cycles by keeping track of evaluation paths that we have traversed
+	   3.  Compute solution by following the graph.
+	*/
 	return solution(input, "X")
 }
 
